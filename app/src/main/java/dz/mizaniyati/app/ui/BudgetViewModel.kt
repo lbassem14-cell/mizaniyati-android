@@ -49,15 +49,20 @@ class BudgetViewModel(application: Application) : AndroidViewModel(application) 
         title: String,
         amountDzd: Double,
         category: ExpenseCategory,
+        dateIso: String = DateHelper.todayIso(),
         note: String = ""
     ) {
         repository.addExpense(
             title = title,
             amountDzd = amountDzd,
             category = category,
-            dateIso = DateHelper.todayIso(),
+            dateIso = dateIso,
             note = note
         )
+    }
+
+    fun updateExpense(expense: Expense) {
+        repository.updateExpense(expense)
     }
 
     fun deleteExpense(id: Long) {

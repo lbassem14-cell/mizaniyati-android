@@ -61,6 +61,22 @@ class BudgetDatabaseHelper(context: Context) :
         writableDatabase.delete(TABLE_EXPENSES, "$COL_ID = ?", arrayOf(id.toString()))
     }
 
+    fun updateExpense(expense: Expense) {
+        val values = ContentValues().apply {
+            put(COL_TITLE, expense.title)
+            put(COL_AMOUNT, expense.amountDzd)
+            put(COL_CATEGORY, expense.category.name)
+            put(COL_DATE_ISO, expense.dateIso)
+            put(COL_NOTE, expense.note)
+        }
+        writableDatabase.update(
+            TABLE_EXPENSES,
+            values,
+            "$COL_ID = ?",
+            arrayOf(expense.id.toString())
+        )
+    }
+
     fun getAllExpenses(): List<Expense> {
         val list = mutableListOf<Expense>()
         val cursor = readableDatabase.query(

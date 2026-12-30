@@ -35,11 +35,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
-import dz.mizaniyati.app.ui.AddExpenseDialog
+import dz.mizaniyati.app.model.Expense
 import dz.mizaniyati.app.ui.AnalyticsScreen
 import dz.mizaniyati.app.ui.BudgetViewModel
 import dz.mizaniyati.app.ui.DashboardScreen
 import dz.mizaniyati.app.ui.EditBudgetDialog
+import dz.mizaniyati.app.ui.ExpenseFormDialog
 import dz.mizaniyati.app.ui.HistoryScreen
 import dz.mizaniyati.app.ui.ShoppingListScreen
 import dz.mizaniyati.app.ui.theme.MizaniyatiTheme
@@ -75,6 +76,7 @@ fun MizaniyatiApp(viewModel: BudgetViewModel = viewModel()) {
 
     var currentTab by remember { mutableStateOf(AppTab.DASHBOARD) }
     var showAddExpense by remember { mutableStateOf(false) }
+    var editingExpense by remember { mutableStateOf<Expense?>(null) }
     var showEditBudget by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -130,12 +132,14 @@ fun MizaniyatiApp(viewModel: BudgetViewModel = viewModel()) {
                         note = "إضافة سريعة"
                     )
                 },
+                onEditExpense = { editingExpense = it },
                 onDeleteExpense = { viewModel.deleteExpense(it) },
                 modifier = Modifier.padding(innerPadding)
             )
 
             AppTab.HISTORY -> HistoryScreen(
                 expenses = expenses,
+                onEditExpense = { editingExpense = it },
                 onDeleteExpense = { viewModel.deleteExpense(it) },
                 modifier = Modifier.padding(innerPadding)
             )
@@ -165,10 +169,28 @@ fun MizaniyatiApp(viewModel: BudgetViewModel = viewModel()) {
     }
 
     if (showAddExpense) {
-        AddExpenseDialog(
+        ExpenseFormDialog(
             onDismiss = { showAddExpense = false },
-            onSave = { title, amount, category, note ->
-                viewModel.addExpense(title, amount, category, note)
+            onSave = { title, amount, category, dateIso, note ->
+                viewModel.addExpense(title, amount, category, dateIso, note)
+            }
+        )
+    }
+
+    editingExpense?.let { expenseToEdit ->
+        ExpenseFormDialog(
+            initialExpense = expenseToEdit,
+            onDismiss = { editingExpense = null },
+            onSave = { title, amount, category, dateIso, note ->
+                viewModel.updateExpense(
+                    expenseToEdit.copy(
+                        title = title,
+                        amountDzd = amount,
+                        category = category,
+                        dateIso = dateIso,
+                        note = note
+                    )
+                )
             }
         )
     }

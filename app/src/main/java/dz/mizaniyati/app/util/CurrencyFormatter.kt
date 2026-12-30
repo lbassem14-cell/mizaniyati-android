@@ -12,7 +12,7 @@ import java.util.Locale
 
 object CurrencyFormatter {
     private val symbols = DecimalFormatSymbols(Locale.US).apply {
-        groupingSeparator = ' '
+        groupingSeparator = ','
         decimalSeparator = '.'
     }
 
@@ -25,17 +25,36 @@ object CurrencyFormatter {
         } else {
             decimalFormat.format(amount)
         }
-        return "$formatted د.ج"
+        return "\u2066$formatted\u2069 د.ج"
     }
 }
 
 object DateHelper {
     private val isoFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private val utcIsoFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = java.util.TimeZone.getTimeZone("UTC")
+    }
     private val monthFormat = SimpleDateFormat("yyyy-MM", Locale.US)
     private val arabicDisplayFormat = SimpleDateFormat("EEEE d MMMM", Locale("ar", "DZ"))
     private val arabicMonthYearFormat = SimpleDateFormat("MMMM yyyy", Locale("ar", "DZ"))
 
     fun todayIso(date: Date = Date()): String = isoFormat.format(date)
+
+    fun yesterdayIso(): String {
+        val cal = java.util.Calendar.getInstance()
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        return isoFormat.format(cal.time)
+    }
+
+    fun millisToIso(utcMillis: Long): String = utcIsoFormat.format(Date(utcMillis))
+
+    fun isoToMillis(isoDate: String): Long? {
+        return try {
+            utcIsoFormat.parse(isoDate)?.time
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun currentYearMonth(date: Date = Date()): String = monthFormat.format(date)
 

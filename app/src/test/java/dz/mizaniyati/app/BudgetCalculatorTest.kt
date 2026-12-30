@@ -12,8 +12,9 @@ class BudgetCalculatorTest {
 
     @Test
     fun formatDzd_formatsWholeAndDecimalAmounts() {
-        assertEquals("1 500 د.ج", CurrencyFormatter.formatDzd(1500.0))
-        assertEquals("250.5 د.ج", CurrencyFormatter.formatDzd(250.5))
+        assertEquals("\u20661,500\u2069 د.ج", CurrencyFormatter.formatDzd(1500.0))
+        assertEquals("\u206615,000\u2069 د.ج", CurrencyFormatter.formatDzd(15000.0))
+        assertEquals("\u2066250.5\u2069 د.ج", CurrencyFormatter.formatDzd(250.5))
     }
 
     @Test

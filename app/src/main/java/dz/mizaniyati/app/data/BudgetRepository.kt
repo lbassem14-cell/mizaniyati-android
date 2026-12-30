@@ -59,6 +59,17 @@ class BudgetRepository(context: Context) {
         _expenses.value = db.getAllExpenses()
     }
 
+    fun updateExpense(expense: Expense) {
+        if (expense.amountDzd <= 0.0 || expense.title.isBlank()) return
+        db.updateExpense(
+            expense.copy(
+                title = expense.title.trim(),
+                note = expense.note.trim()
+            )
+        )
+        _expenses.value = db.getAllExpenses()
+    }
+
     fun addShoppingItem(name: String, estimatedDzd: Double, category: ExpenseCategory) {
         if (name.isBlank()) return
         db.insertShoppingItem(

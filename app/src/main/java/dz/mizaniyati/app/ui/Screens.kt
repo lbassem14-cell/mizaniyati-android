@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -34,6 +35,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +48,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +78,7 @@ fun DashboardScreen(
     quickTemplates: List<QuickTemplate>,
     onEditBudgetClick: () -> Unit,
     onQuickAddTemplate: (QuickTemplate) -> Unit,
+    onEditExpense: (Expense) -> Unit,
     onDeleteExpense: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -161,6 +167,7 @@ fun DashboardScreen(
             items(recentExpenses.take(10), key = { it.id }) { expense ->
                 ExpenseRowCard(
                     expense = expense,
+                    onClick = { onEditExpense(expense) },
                     onDelete = { onDeleteExpense(expense.id) }
                 )
             }
@@ -352,6 +359,7 @@ private fun TodaySummaryCard(todaySpentDzd: Double) {
 @Composable
 fun HistoryScreen(
     expenses: List<Expense>,
+    onEditExpense: (Expense) -> Unit,
     onDeleteExpense: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -434,6 +442,7 @@ fun HistoryScreen(
                     items(dayExpenses, key = { it.id }) { expense ->
                         ExpenseRowCard(
                             expense = expense,
+                            onClick = { onEditExpense(expense) },
                             onDelete = { onDeleteExpense(expense.id) }
                         )
                     }
@@ -752,12 +761,15 @@ fun ShoppingListScreen(
 @Composable
 fun ExpenseRowCard(
     expense: Expense,
+    onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
     ) {
         Row(
             modifier = Modifier
@@ -852,19 +864,37 @@ private fun EmptyStateCard(title: String, subtitle: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddExpenseDialog(
+fun ExpenseFormDialog(
+    initialExpense: Expense? = null,
     onDismiss: () -> Unit,
-    onSave: (String, Double, ExpenseCategory, String) -> Unit
+    onSave: (title: String, amountDzd: Double, category: ExpenseCategory, dateIso: String, note: String) -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(ExpenseCategory.FOOD) }
+    val todayIso = remember { DateHelper.todayIso() }
+    val yesterdayIso = remember { DateHelper.yesterdayIso() }
+
+    var title by remember(initialExpense) { mutableStateOf(initialExpense?.title ?: "") }
+    var amountText by remember(initialExpense) {
+        mutableStateOf(
+            initialExpense?.let {
+                if (it.amountDzd % 1.0 == 0.0) it.amountDzd.toInt().toString() else it.amountDzd.toString()
+            } ?: ""
+        )
+    }
+    var note by remember(initialExpense) { mutableStateOf(initialExpense?.note ?: "") }
+    var category by remember(initialExpense) { mutableStateOf(initialExpense?.category ?: ExpenseCategory.FOOD) }
+    var selectedDateIso by remember(initialExpense) { mutableStateOf(initialExpense?.dateIso ?: todayIso) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("تسجيل مصروف جديد", fontWeight = FontWeight.Bold) },
+        title = {
+            Text(
+                text = if (initialExpense == null) "تسجيل مصروف جديد" else "تعديل المصروف",
+                fontWeight = FontWeight.Bold
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -882,6 +912,43 @@ fun AddExpenseDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "التاريخ: ${DateHelper.formatArabicDay(selectedDateIso)} ($selectedDateIso)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedDateIso == todayIso,
+                            onClick = { selectedDateIso = todayIso },
+                            label = { Text("اليوم") }
+                        )
+                        FilterChip(
+                            selected = selectedDateIso == yesterdayIso,
+                            onClick = { selectedDateIso = yesterdayIso },
+                            label = { Text("أمس") }
+                        )
+                        FilterChip(
+                            selected = selectedDateIso != todayIso && selectedDateIso != yesterdayIso,
+                            onClick = { showDatePicker = true },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.CalendarMonth,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            label = { Text("اختر تاريخاً...") }
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -908,7 +975,7 @@ fun AddExpenseDialog(
                 onClick = {
                     val amount = amountText.toDoubleOrNull() ?: 0.0
                     if (amount > 0.0 && title.isNotBlank()) {
-                        onSave(title, amount, category, note)
+                        onSave(title, amount, category, selectedDateIso, note)
                         onDismiss()
                     }
                 }
@@ -922,6 +989,34 @@ fun AddExpenseDialog(
             }
         }
     )
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = DateHelper.isoToMillis(selectedDateIso)
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            selectedDateIso = DateHelper.millisToIso(millis)
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("تأكيد")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("إلغاء")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }
 
 @Composable
